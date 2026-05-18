@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>NUMORA – Dashboard IoT MQTT</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/mqtt@5.3.0/dist/mqtt.min.js"></script>
+<style>
+:root{
+  --bg:#EEF2FF;--surface:#fff;--surface2:#F8FAFF;--border:#E0E7FF;
+  --primary:#4F46E5;--primary-h:#4338CA;--primary-soft:#EEF2FF;
+  --green:#059669;--green-soft:#D1FAE5;
+  --red:#DC2626;--red-soft:#FEE2E2;
+  --amber:#D97706;--amber-soft:#FEF3C7;
+  --blue:#2563EB;--blue-soft:#DBEAFE;
+  --purple:#7C3AED;--purple-soft:#EDE9FE;
+  --teal:#0D9488;--teal-soft:#CCFBF1;
+  --text:#0F172A;--text2:#475569;--text3:#94A3B8;
+  --sw:252px;--th:60px;--r:14px;
+  --sh:0 1px 3px rgba(15,23,42,.07),0 1px 2px rgba(15,23,42,.05);
+  --sm:0 4px 16px rgba(15,23,42,.09),0 2px 6px rgba(15,23,42,.06);
+  --sl:0 12px 40px rgba(15,23,42,.13);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(--text);font-size:13.5px;line-height:1.5;min-height:100vh}
+button,input,select{font-family:inherit;font-size:inherit}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:99px}
+
+/* ── LAYOUT ─────────────────────────────── */
+.app{display:flex;min-height:100vh}
+
+/* ── SIDEBAR ─────────────────────────────── */
+.sidebar{
+  width:var(--sw);background:var(--surface);
+  border-right:1px solid var(--border);
+  position:fixed;top:0;left:0;height:100vh;z-index:200;
+  display:flex;flex-direction:column;
+  transition:transform .28s cubic-bezier(.4,0,.2,1);
+}
+.sb-inner{display:flex;flex-direction:column;height:100%;padding:20px 12px;overflow-y:auto}
+.logo{display:flex;align-items:center;gap:10px;padding:6px 8px;margin-bottom:26px}
+.logo-ico{
+  width:38px;height:38px;flex-shrink:0;
+  background:linear-gradient(135deg,#4F46E5,#7C3AED);
+  border-radius:11px;display:flex;align-items:center;justify-content:center;
+  font-size:19px;box-shadow:0 4px 12px rgba(79,70,229,.35);
+}
+.logo-name{font-size:16px;font-weight:800;letter-spacing:-.3px}
+.logo-tag{font-size:9.5px;color:var(--text3);letter-spacing:.8px;font-weight:500}
+.nav-sec{
+  font-size:9px;font-weight:800;color:var(--text3);
+  letter-spacing:1.5px;text-transform:uppercase;
+  padding:0 10px;margin:14px 0 4px;
+}
+.nav-item{
+  display:flex;align-items:center;gap:9px;
+  padding:9px 12px;border-radius:10px;cursor:pointer;
+  color:var(--text2);font-weight:500;font-size:12.5px;
+  margin-bottom:1px;transition:all .15s;user-select:none;
+}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{background:var(--primary-soft);color:var(--primary);font-weight:700}
+.nav-ico{font-size:15px;width:20px;text-align:center;flex-shrink:0}
+.nav-badge{
+  margin-left:auto;font-size:9.5px;font-weight:700;
+  border-radius:99px;padding:2px 7px;color:#fff;background:var(--primary);
+}
+.nav-badge.g{background:var(--green)}
+.sb-footer{margin-top:auto;padding-top:12px;border-top:1px solid var(--border)}
+.user-row{
+  display:flex;align-items:center;gap:9px;padding:8px;
+  border-radius:10px;cursor:pointer;transition:background .15s;
+}
+.user-row:hover{background:var(--surface2)}
+.avatar{
+  width:34px;height:34px;border-radius:50%;flex-shrink:0;
+  background:linear-gradient(135deg,#4F46E5,#7C3AED);
+  color:#fff;display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:13px;
+}
+.user-name{font-weight:700;font-size:12px}
+.user-sub{font-size:10px;color:var(--text3)}
+
+/* ── OVERLAY ─────────────────────────────── */
+.overlay{
+  display:none;position:fixed;inset:0;
+  background:rgba(15,23,42,.5);z-index:150;
+  backdrop-filter:blur(2px);
+}
+.overlay.open{display:block}
+
+/* ── MAIN ─────────────────────────────────── */
+.main{margin-left:var(--sw);flex:1;display:flex;flex-direction:column;min-width:0}
+
+/* ── TOPBAR ─────────────────────────────── */
+.topbar{
+  height:var(--th);background:var(--surface);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 20px;gap:12px;
+  position:sticky;top:0;z-index:100;box-shadow:var(--sh);
+}
+.hamburger{
+  display:none;width:36px;height:36px;
+  border:1.5px solid var(--border);border-radius:9px;
+  background:transparent;cursor:pointer;
+  align-items:center;justify-content:center;font-size:15px;flex-shrink:0;
+}
+.breadcrumb{flex:1;font-size:13px;color:var(--text3);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.breadcrumb b{color:var(--text);font-weight:700}
+.search-box{position:relative;flex:1;max-width:210px}
+.search-wrap{
+  display:flex;align-items:center;gap:7px;
+  background:var(--bg);border:1.5px solid var(--border);
+  border-radius:9px;padding:6px 12px;transition:border-color .18s;
+}
+.search-wrap:focus-within{border-color:var(--primary);background:#fff}
+.search-wrap input{
+  border:none;background:transparent;outline:none;
+  font-size:12px;color:var(--text);width:100%;
+}
+.search-wrap input::placeholder{color:var(--text3)}
+.search-drop{
+  position:absolute;top:calc(100% + 6px);left:0;right:0;
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:12px;box-shadow:var(--sl);z-index:500;
+  display:none;overflow:hidden;padding:4px;
+}
+.search-drop.open{display:block}
+.s-item{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 12px;border-radius:8px;cursor:pointer;font-size:12px;transition:background .12s;
+}
+.s-item:hover{background:var(--surface2)}
+.tb-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.icon-btn{
+  width:36px;height:36px;border:1.5px solid var(--border);
+  border-radius:9px;background:var(--surface);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:14px;position:relative;
+  transition:all .15s;flex-shrink:0;
+}
+.icon-btn:hover{background:var(--surface2)}
+.ndot{
+  position:absolute;top:5px;right:5px;width:7px;height:7px;
+  border-radius:50%;background:var(--red);border:1.5px solid #fff;
+}
+
+/* ── CONTENT ─────────────────────────────── */
+.content{padding:22px;flex:1}
+.page{display:none}
+.page.active{display:block}
+.pg-title{font-size:20px;font-weight:800;letter-spacing:-.4px;margin-bottom:2px}
+.pg-sub{color:var(--text2);font-size:12px;margin-bottom:20px}
+
+/* ── CHIP ─────────────────────────────────── */
+.chip{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:3px 10px;border-radius:99px;
+  font-size:11px;font-weight:700;white-space:nowrap;
+}
+.chip.green{background:var(--green-soft);color:#065F46}
+.chip.red{background:var(--red-soft);color:#991B1B}
+.chip.amber{background:var(--amber-soft);color:#92400E}
+.chip.blue{background:var(--blue-soft);color:#1E40AF}
+.chip.purple{background:var(--purple-soft);color:#5B21B6}
+.chip.teal{background:var(--teal-soft);color:#134E4A}
+.chip.indigo{background:var(--primary-soft);color:var(--primary)}
+
+/* ── STATUS BARS ─────────────────────────── */
+.mqtt-bar{
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--r);padding:11px 18px;margin-bottom:16px;
+  display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:10px;box-shadow:var(--sh);
+}
+.mb-left{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.mi{font-size:11px;color:var(--text2)}
+.mi b{color:var(--text)}
+.device-bar{
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--r);padding:11px 18px;margin-bottom:20px;
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:var(--sh);
+}
+.pulse{
+  width:9px;height:9px;border-radius:50%;
+  background:var(--green);flex-shrink:0;
+  animation:pulse 2s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.3);opacity:.6}}
+.bdiv{width:1px;height:18px;background:var(--border)}
+.di{font-size:11.5px;color:var(--text2)}
+.di b{color:var(--text);font-weight:700}
+
+/* ── STAT CARDS ─────────────────────────── */
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.grid-6{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:18px}
+.sc{
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--r);padding:18px;box-shadow:var(--sh);
+  transition:transform .18s,box-shadow .18s;position:relative;overflow:hidden;
+}
+.sc::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:3px;
+  border-radius:0 0 var(--r) var(--r);opacity:0;transition:opacity .2s;
+}
+.sc:hover{transform:translateY(-2px);box-shadow:var(--sm)}
+.sc:hover::after{opacity:1}
+.sc.cp::after{background:var(--primary)}
+.sc.cg::after{background:var(--green)}
+.sc.cr::after{background:var(--red)}
+.sc.ca::after{background:var(--amber)}
+.sc.cb::after{background:var(--blue)}
+.sc.cv::after{background:var(--purple)}
+.sc-ico{
+  width:40px;height:40px;border-radius:11px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;margin-bottom:14px;
+}
+.sc-lbl{font-size:11px;color:var(--text2);font-weight:600;margin-bottom:4px}
+.sc-val{font-size:28px;font-weight:800;line-height:1;letter-spacing:-.8px;margin-bottom:6px}
+.sc-tr{font-size:11px;color:var(--text3);display:flex;align-items:center;gap:4px}
+.up{color:var(--green);font-weight:700}
+.dn{color:var(--red);font-weight:700}
+
+/* ── CARD ─────────────────────────────────── */
+.card{
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--r);padding:20px;box-shadow:var(--sh);
+}
+.card-head{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:18px;flex-wrap:wrap;gap:8px;
+}
+.card-title{font-size:14px;font-weight:800;display:flex;align-items:center;gap:7px}
+.card-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+
+/* ── BUTTONS ─────────────────────────────── */
+.btn{
+  border:none;border-radius:9px;padding:9px 16px;
+  font-size:12px;font-weight:700;cursor:pointer;
+  font-family:inherit;transition:all .18s;
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+}
+.btn-p{background:var(--primary);color:#fff;box-shadow:0 2px 8px rgba(79,70,229,.32)}
+.btn-p:hover{background:var(--primary-h);transform:translateY(-1px);box-shadow:0 4px 14px rgba(79,70,229,.42)}
+.btn-s{background:var(--surface);color:var(--text);border:1.5px solid var(--border)}
+.btn-s:hover{background:var(--surface2)}
+.btn-d{background:var(--red);color:#fff}
+.btn-d:hover{opacity:.88}
+.btn-sm{
+  font-size:11px;font-weight:700;padding:5px 12px;border-radius:8px;
+  border:1.5px solid var(--border);background:var(--surface);
+  cursor:pointer;color:var(--text2);transition:all .15s;
+  font-family:inherit;white-space:nowrap;
+}
+.btn-sm:hover{background:var(--surface2);color:var(--text)}
+.btn-sm.active{background:var(--primary-soft);color:var(--primary);border-color:rgba(79,70,229,.35)}
+
+/* ── GRID LAYOUTS ─────────────────────────── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.g-bot{display:grid;grid-template-columns:1fr 296px;gap:16px}
+.col-stack{display:flex;flex-direction:column;gap:16px}
+
+/* ── CHART ─────────────────────────────────── */
+.chart-wrap{position:relative;height:185px;width:100%;margin-bottom:4px}
+.chart-legend{display:flex;gap:14px;margin-bottom:10px;flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text2)}
+.leg-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.mini-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.mini-cell{background:var(--surface2);border-radius:10px;padding:10px 8px;text-align:center}
+.mini-val{font-size:17px;font-weight:800;letter-spacing:-.5px;margin-bottom:2px}
+.mini-lbl{font-size:10px;color:var(--text3);font-weight:600}
+
+/* ── MODE LIST ─────────────────────────────── */
+.mode-list{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
+.mode-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 12px;border-radius:11px;cursor:pointer;
+  background:var(--surface2);border:1.5px solid transparent;transition:all .15s;
+}
+.mode-item:hover{background:var(--bg);border-color:var(--border)}
+.mode-item.active{background:var(--primary-soft);border-color:rgba(79,70,229,.25)}
+.mode-ico{width:34px;height:34px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px}
+.mode-name{font-weight:700;font-size:12.5px}
+.mode-sub{font-size:10.5px;color:var(--text3)}
+
+/* ── TOGGLE ─────────────────────────────────── */
+.toggle{
+  width:38px;height:22px;border-radius:99px;
+  background:var(--border);cursor:pointer;
+  position:relative;transition:background .2s;flex-shrink:0;margin-left:auto;
+}
+.toggle::after{
+  content:'';position:absolute;top:3px;left:3px;
+  width:16px;height:16px;border-radius:50%;background:#fff;
+  transition:transform .2s;box-shadow:0 1px 4px rgba(0,0,0,.2);
+}
+.toggle.on{background:var(--primary)}
+.toggle.on::after{transform:translateX(16px)}
+
+/* ── SENSOR BADGE ─────────────────────────── */
+.sensor-badge{
+  display:flex;align-items:center;gap:9px;
+  background:var(--green-soft);border-radius:10px;
+  padding:10px 13px;cursor:pointer;transition:filter .15s;
+}
+.sensor-badge:hover{filter:brightness(.95)}
+
+/* ── ACTIVITY ─────────────────────────────── */
+.filter-row{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}
+.fbtn{
+  font-size:11px;font-weight:700;padding:5px 11px;border-radius:7px;
+  border:1.5px solid var(--border);background:var(--surface);
+  cursor:pointer;color:var(--text2);font-family:inherit;transition:all .15s;
+}
+.fbtn.active{background:var(--primary-soft);color:var(--primary);border-color:rgba(79,70,229,.35)}
+.act-list{max-height:272px;overflow-y:auto;display:flex;flex-direction:column;gap:5px}
+.act-item{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 12px;background:var(--surface2);border-radius:9px;
+  font-size:12px;transition:background .12s;
+}
+.act-item:hover{background:var(--bg)}
+.act-ico{font-size:15px;flex-shrink:0}
+.act-body{flex:1;min-width:0}
+.act-title{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act-time{font-size:10px;color:var(--text3)}
+.empty{text-align:center;color:var(--text3);padding:28px 16px;font-size:12px}
+
+/* ── RING ─────────────────────────────────── */
+.ring-wrap{display:flex;justify-content:center;padding:6px 0 14px}
+.mini-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+
+/* ── PROGRESS ─────────────────────────────── */
+.prog-list{display:flex;flex-direction:column;gap:12px}
+.prog-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.prog-label{font-size:12px;font-weight:600}
+.prog-pct{font-size:12px;font-weight:800}
+.prog-track{height:8px;background:var(--surface2);border-radius:99px;overflow:hidden}
+.prog-fill{height:100%;border-radius:99px;transition:width .65s cubic-bezier(.4,0,.2,1)}
+
+/* ── TABLE ─────────────────────────────────── */
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{
+  text-align:left;padding:9px 13px;font-size:10.5px;
+  font-weight:800;color:var(--text3);letter-spacing:.5px;
+  text-transform:uppercase;background:var(--surface2);
+  border-bottom:1.5px solid var(--border);
+}
+.tbl td{padding:9px 13px;border-bottom:1px solid var(--border);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:hover td{background:var(--surface2)}
+
+/* ── SESI ─────────────────────────────────── */
+.sesi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.sesi-card{
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--r);padding:20px;text-align:center;
+  cursor:pointer;transition:all .2s;box-shadow:var(--sh);
+}
+.sesi-card:hover{transform:translateY(-4px);box-shadow:var(--sm)}
+.sesi-icon{font-size:34px;margin-bottom:10px}
+.sesi-name{font-weight:800;font-size:14px;margin-bottom:6px}
+.sesi-desc{font-size:11.5px;color:var(--text2);line-height:1.5;margin-bottom:10px}
+.sesi-meta{display:flex;justify-content:center;gap:10px;font-size:11px;color:var(--text3);margin-bottom:14px}
+.s-blue{border-top:3px solid var(--primary)}
+.s-green{border-top:3px solid var(--green)}
+.s-amber{border-top:3px solid var(--amber)}
+.s-purple{border-top:3px solid var(--purple)}
+
+/* ── GUIDE ─────────────────────────────────── */
+.guide-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.gs{background:var(--surface2);border-radius:12px;padding:16px;text-align:center}
+.gs-num{font-size:24px;margin-bottom:8px}
+.gs-title{font-weight:800;font-size:12.5px;margin-bottom:4px}
+.gs-desc{font-size:11px;color:var(--text2);line-height:1.5}
+
+/* ── ACHIEVEMENT ─────────────────────────── */
+.achv-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.achv-card{
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--r);padding:16px;text-align:center;
+  cursor:pointer;transition:all .18s;box-shadow:var(--sh);
+}
+.achv-card:hover{transform:translateY(-2px);box-shadow:var(--sm)}
+.achv-card.locked{opacity:.38;filter:grayscale(.85)}
+.achv-ico{font-size:28px;margin-bottom:8px}
+.achv-name{font-weight:800;font-size:11.5px;margin-bottom:3px}
+.achv-desc{font-size:10px;color:var(--text3)}
+
+/* ── IOT PAGE ─────────────────────────────── */
+.iot-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:16px}
+.sensor-card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r);padding:20px;box-shadow:var(--sh)}
+.sc-title{font-weight:800;font-size:13.5px;margin-bottom:14px;display:flex;align-items:center;gap:7px}
+.sc-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px}
+.sc-row:last-of-type{border-bottom:none}
+.sc-val{font-weight:700;font-family:'JetBrains Mono',monospace;font-size:12px}
+.led-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.led{width:28px;height:28px;border-radius:50%;cursor:pointer;transition:all .2s;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.led:hover{transform:scale(1.2)}
+
+/* ── MQTT LOG ─────────────────────────────── */
+.mqtt-log{
+  background:#0F172A;color:#CBD5E1;border-radius:12px;
+  padding:14px;min-height:130px;max-height:220px;
+  overflow-y:auto;font-family:'JetBrains Mono',monospace;
+  font-size:11px;line-height:1.7;
+}
+.log-t{color:#475569}
+.log-tp{color:#7DD3FC}
+.log-d{color:#86EFAC;word-break:break-all}
+
+/* ── CODE ─────────────────────────────────── */
+.code-block{
+  background:#0F172A;color:#E2E8F0;border-radius:12px;
+  padding:16px;font-family:'JetBrains Mono',monospace;
+  font-size:11.5px;line-height:1.75;overflow-x:auto;white-space:pre;margin-top:10px;
+}
+.kw{color:#7DD3FC}.str{color:#86EFAC}.fn{color:#FCA5A5}.cm{color:#475569}.num{color:#FCD34D}
+
+/* ── SETTINGS ─────────────────────────────── */
+.ss-title{font-size:9.5px;font-weight:800;color:var(--text3);letter-spacing:1.3px;text-transform:uppercase;margin-bottom:10px}
+.s-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
+.s-row:last-child{border-bottom:none}
+.s-label{font-size:12.5px;font-weight:600}
+.s-sub{font-size:10.5px;color:var(--text3)}
+.form-input{
+  padding:7px 11px;border:1.5px solid var(--border);border-radius:9px;
+  font-size:12.5px;color:var(--text);background:var(--surface);
+  outline:none;font-family:inherit;transition:border-color .18s;
+}
+.form-input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(79,70,229,.1)}
+.form-input.full{width:100%}
+
+/* ── MODAL ─────────────────────────────────── */
+.modal-bg{
+  display:none;position:fixed;inset:0;z-index:600;
+  background:rgba(15,23,42,.55);backdrop-filter:blur(4px);
+  align-items:center;justify-content:center;
+}
+.modal-bg.open{display:flex}
+.modal{
+  background:var(--surface);border-radius:20px;
+  padding:28px;width:90%;max-width:430px;
+  box-shadow:var(--sl);animation:mIn .22s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes mIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+.modal-title{font-size:17px;font-weight:800;margin-bottom:18px;letter-spacing:-.3px}
+.fg{margin-bottom:14px}
+.fl{display:block;font-size:11px;font-weight:700;color:var(--text2);margin-bottom:5px;letter-spacing:.2px}
+.modal-footer{display:flex;gap:9px;justify-content:flex-end;margin-top:20px}
+
+/* ── NOTIF PANEL ─────────────────────────── */
+.notif-panel{
+  position:absolute;top:calc(100% + 8px);right:0;width:300px;
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--r);box-shadow:var(--sl);z-index:400;
+  display:none;max-height:80vh;overflow-y:auto;
+}
+.notif-panel.open{display:block}
+.notif-head{
+  padding:12px 15px;border-bottom:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;
+  position:sticky;top:0;background:var(--surface);
+}
+.notif-head h4{font-weight:800;font-size:13px}
+.notif-clear{font-size:11px;color:var(--primary);cursor:pointer;font-weight:700}
+.notif-item{padding:11px 14px;border-bottom:1px solid var(--border);display:flex;gap:10px;cursor:pointer;transition:background .12s}
+.notif-item:hover{background:var(--surface2)}
+.notif-item.unread{background:var(--primary-soft)}
+.ni-title{font-size:12px;font-weight:700;margin-bottom:2px}
+.ni-desc{font-size:11px;color:var(--text3)}
+.ni-time{font-size:10px;color:var(--text3);margin-top:2px}
+
+/* ── DROPDOWN ─────────────────────────────── */
+.dots-btn{
+  width:30px;height:30px;border-radius:7px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;font-weight:800;color:var(--text3);
+  position:relative;transition:background .15s;
+}
+.dots-btn:hover{background:var(--surface2)}
+.drop-menu{
+  position:absolute;top:calc(100% + 5px);right:0;min-width:185px;
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:12px;box-shadow:var(--sl);z-index:400;
+  display:none;overflow:hidden;padding:4px;
+}
+.drop-menu.open{display:block}
+.d-item{padding:8px 12px;font-size:12px;cursor:pointer;border-radius:8px;transition:background .12s;display:flex;align-items:center;gap:7px}
+.d-item:hover{background:var(--surface2)}
+.d-item.danger{color:var(--red)}
+.d-sep{height:1px;background:var(--border);margin:4px 0}
+
+/* ── TOAST ─────────────────────────────────── */
+.toast-stack{position:fixed;bottom:20px;right:20px;z-index:999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{
+  padding:10px 16px;border-radius:11px;font-size:12px;font-weight:700;
+  box-shadow:var(--sl);display:flex;align-items:center;gap:8px;
+  pointer-events:auto;animation:tIn .25s cubic-bezier(.34,1.56,.64,1);
+  max-width:300px;color:#fff;
+}
+.toast.info{background:var(--text)}
+.toast.success{background:#059669}
+.toast.error{background:#DC2626}
+.toast.warning{background:#D97706}
+@keyframes tIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}
+
+/* ── FOOTER ─────────────────────────────────── */
+.footer{
+  background:var(--surface);border-top:1px solid var(--border);
+  padding:11px 22px;display:flex;align-items:center;
+  justify-content:space-between;font-size:11px;color:var(--text3);flex-wrap:wrap;gap:8px;
+}
+
+/* ── RESPONSIVE ─────────────────────────────── */
+@media(max-width:1100px){
+  .grid-6{grid-template-columns:repeat(3,1fr)}
+  .achv-grid{grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:960px){
+  .sidebar{transform:translateX(-100%)}
+  .sidebar.open{transform:translateX(0)}
+  .main{margin-left:0}
+  .hamburger{display:flex}
+  .grid-4{grid-template-columns:repeat(2,1fr)}
+  .g2,.g-bot{grid-template-columns:1fr}
+  .sesi-grid{grid-template-columns:repeat(2,1fr)}
+  .achv-grid{grid-template-columns:repeat(3,1fr)}
+  .iot-grid{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  .grid-4{grid-template-columns:1fr 1fr}
+  .grid-6{grid-template-columns:repeat(2,1fr)}
+  .sesi-grid{grid-template-columns:1fr}
+  .achv-grid{grid-template-columns:repeat(2,1fr)}
+  .mini-grid{grid-template-columns:repeat(2,1fr)}
+  .guide-grid{grid-template-columns:1fr}
+  .content{padding:14px}
+  .search-box{display:none}
+  .card{padding:15px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ═══ SIDEBAR ═══ -->
+<div class="overlay" id="overlay"></div>
+<nav class="sidebar" id="sidebar">
+  <div class="sb-inner">
+    <div class="logo">
+      <div class="logo-ico">🎯</div>
+      <div>
+        <div class="logo-name">NUMORA</div>
+        <div class="logo-tag">PKKM · FTI ITERA 2026</div>
+      </div>
+    </div>
+    <div class="nav-sec">Utama</div>
+    <div class="nav-item active" data-page="dashboard"><span class="nav-ico">🏠</span>Dashboard</div>
+    <div class="nav-item" data-page="statistik"><span class="nav-ico">📊</span>Statistik</div>
+    <div class="nav-item" data-page="riwayat"><span class="nav-ico">📋</span>Riwayat<span class="nav-badge" id="badgeRw">5</span></div>
+    <div class="nav-item" data-page="sesi"><span class="nav-ico">🎯</span>Sesi Belajar</div>
+    <div class="nav-item" data-page="pencapaian"><span class="nav-ico">🏆</span>Pencapaian</div>
+    <div class="nav-sec">Perangkat</div>
+    <div class="nav-item" data-page="iot"><span class="nav-ico">🔌</span>Koneksi IoT<span class="nav-badge g">MQTT</span></div>
+    <div class="nav-item" data-page="panduan"><span class="nav-ico">📡</span>Panduan MQTT</div>
+    <div class="nav-sec">Lainnya</div>
+    <div class="nav-item" data-page="pengaturan"><span class="nav-ico">⚙️</span>Pengaturan</div>
+    <div class="nav-item" data-page="profil"><span class="nav-ico">👤</span>Profil</div>
+    <div class="sb-footer">
+      <div class="user-row" id="userRow">
+        <div class="avatar" id="sideAvatar">A</div>
+        <div><div class="user-name" id="sideUserName">Adit</div><div class="user-sub">Siswa SLB · Kelas 3</div></div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <button class="hamburger" id="hamburger">☰</button>
+    <div class="breadcrumb"><b id="breadcrumb">Dashboard</b></div>
+    <div class="search-box">
+      <div class="search-wrap">
+        <span style="color:var(--text3);font-size:13px">🔍</span>
+        <input type="text" id="searchInput" placeholder="Cari halaman…">
+      </div>
+      <div class="search-drop" id="searchDrop"></div>
+    </div>
+    <div class="tb-right">
+      <div class="chip amber" id="mqttTopChip">⬤ Menghubungkan…</div>
+      <button class="icon-btn" id="langBtn">🇮🇩</button>
+      <div style="position:relative">
+        <div class="icon-btn" id="notifBtn">🔔<div class="ndot" id="ndot"></div></div>
+        <div class="notif-panel" id="notifPanel">
+          <div class="notif-head"><h4>Notifikasi</h4><span class="notif-clear" id="clearNotif">Tandai dibaca</span></div>
+          <div id="notifList"></div>
+        </div>
+      </div>
+      <div class="icon-btn" id="avatarBtn">👤</div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ════ DASHBOARD ════ -->
+    <div class="page active" id="page-dashboard">
+      <div class="pg-title">🏠 Dashboard NUMORA</div>
+      <div class="pg-sub">Monitor pembelajaran real-time via protokol MQTT</div>
+
+      <div class="mqtt-bar">
+        <div class="mb-left">
+          <b id="mqttBarLabel" style="font-size:12px">🔌 MQTT</b>
+          <span class="mi">Broker: <b id="mqttBrokerShow">broker.hivemq.com:8884</b></span>
+          <span class="mi">Topics: <b>numora/#</b></span>
+          <span class="mi" id="mqttLastMsg">Terakhir: –</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="chip amber" id="mqttBarChip">⬤ Menghubungkan…</span>
+          <button class="btn-sm" id="mqttReconnectBtn">🔄 Reconnect</button>
+        </div>
+      </div>
+
+      <div class="device-bar">
+        <div class="pulse" id="pulseDot"></div>
+        <span class="di"><b id="deviceLabel">Menghubungkan…</b></span>
+        <div class="bdiv"></div>
+        <span class="di">Perangkat: <b>NUMORA-01 · ESP32</b></span>
+        <div class="bdiv"></div>
+        <span class="di">Sensor: <b>TCS34725</b></span>
+        <div class="bdiv"></div>
+        <span class="di">Warna: <b id="liveWarna">–</b></span>
+        <div class="bdiv"></div>
+        <span class="di">R:<b id="liveR">–</b> G:<b id="liveG">–</b> B:<b id="liveB">–</b></span>
+        <div class="bdiv"></div>
+        <span class="di">RSSI: <b id="liveRSSI">–</b></span>
+        <div style="margin-left:auto"><span class="chip green" id="onlineChip" style="cursor:pointer">● Online</span></div>
+      </div>
+
+      <div class="grid-4">
+        <div class="sc cp"><div class="sc-ico" style="background:var(--primary-soft)">🎯</div><div class="sc-lbl">Total Percobaan</div><div class="sc-val" style="color:var(--primary)" id="statTotal">20</div><div class="sc-tr"><span class="up">↑ 4</span>&nbsp;minggu ini</div></div>
+        <div class="sc cg"><div class="sc-ico" style="background:var(--green-soft)">✅</div><div class="sc-lbl">Jawaban Benar</div><div class="sc-val" style="color:var(--green)" id="statBenar">15</div><div class="sc-tr"><span class="up">75%</span>&nbsp;akurasi</div></div>
+        <div class="sc cr"><div class="sc-ico" style="background:var(--red-soft)">❌</div><div class="sc-lbl">Jawaban Salah</div><div class="sc-val" style="color:var(--red)" id="statSalah">5</div><div class="sc-tr"><span class="dn">↓ 2</span>&nbsp;dari sesi lalu</div></div>
+        <div class="sc ca"><div class="sc-ico" style="background:var(--amber-soft)">📈</div><div class="sc-lbl">Progress Belajar</div><div class="sc-val" style="color:var(--amber)" id="statProg">75%</div><div class="sc-tr"><span class="up">↑ 12%</span>&nbsp;minggu ini</div></div>
+      </div>
+
+      <div class="g2">
+        <!-- BAR CHART -->
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">📊 Performa Belajar</div>
+            <div class="card-acts">
+              <button class="btn-sm active" data-period="minggu">Minggu</button>
+              <button class="btn-sm" data-period="bulan">Bulan</button>
+              <button class="btn-sm" data-period="3bulan">3 Bulan</button>
+            </div>
+          </div>
+          <div class="chart-legend">
+            <div class="leg"><div class="leg-dot" style="background:#059669"></div>Benar</div>
+            <div class="leg"><div class="leg-dot" style="background:#DC2626"></div>Salah</div>
+          </div>
+          <div class="chart-wrap"><canvas id="barChart"></canvas></div>
+          <div class="mini-grid">
+            <div class="mini-cell"><div class="mini-val" style="color:var(--green)" id="mTB">38</div><div class="mini-lbl">Total Benar</div></div>
+            <div class="mini-cell"><div class="mini-val" style="color:var(--red)" id="mTS">8</div><div class="mini-lbl">Total Salah</div></div>
+            <div class="mini-cell"><div class="mini-val" style="color:var(--primary)" id="mAk">83%</div><div class="mini-lbl">Akurasi</div></div>
+            <div class="mini-cell"><div class="mini-val" style="color:var(--amber)" id="mSe">7</div><div class="mini-lbl">Sesi</div></div>
+          </div>
+        </div>
+
+        <!-- MODE AKTIF -->
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">🟡 Mode Aktif</div>
+            <div class="dots-btn" id="dotMode">⋯
+              <div class="drop-menu" id="dropMode">
+                <div class="d-item" id="resetAllMode">🔄 Reset Mode</div>
+                <div class="d-item" data-page="pengaturan">⚙️ Pengaturan</div>
+                <div class="d-sep"></div>
+                <div class="d-item danger" id="offAllMode">🚫 Nonaktifkan Semua</div>
+              </div>
+            </div>
+          </div>
+          <div class="mode-list">
+            <div class="mode-item active" data-mode="belajar">
+              <div class="mode-ico" style="background:var(--amber-soft)">📖</div>
+              <div style="flex:1"><div class="mode-name">Mode Belajar</div><div class="mode-sub">● Aktif</div></div>
+              <div class="toggle on" data-toggle="belajar"></div>
+            </div>
+            <div class="mode-item" data-mode="kuis">
+              <div class="mode-ico" style="background:var(--blue-soft)">❓</div>
+              <div style="flex:1"><div class="mode-name">Mode Kuis</div><div class="mode-sub">Tidak aktif</div></div>
+              <div class="toggle" data-toggle="kuis"></div>
+            </div>
+            <div class="mode-item" data-mode="warna">
+              <div class="mode-ico" style="background:var(--purple-soft)">🎨</div>
+              <div style="flex:1"><div class="mode-name">Mode Warna</div><div class="mode-sub">Tidak aktif</div></div>
+              <div class="toggle" data-toggle="warna"></div>
+            </div>
+            <div class="mode-item" data-mode="angka">
+              <div class="mode-ico" style="background:var(--green-soft)">🔢</div>
+              <div style="flex:1"><div class="mode-name">Mode Angka</div><div class="mode-sub">Tidak aktif</div></div>
+              <div class="toggle" data-toggle="angka"></div>
+            </div>
+          </div>
+          <div class="sensor-badge" id="sensorBadge">
+            <span style="font-size:18px">✅</span>
+            <div>
+              <div style="font-size:12px;font-weight:700;color:#065F46">Sensor TCS34725 Aktif</div>
+              <div style="font-size:10px;color:#065F46;opacity:.75">Protokol: MQTT via WebSocket TLS</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM -->
+      <div class="g-bot">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">📋 Riwayat Aktivitas</div>
+            <div class="dots-btn" id="dotAct">⋯
+              <div class="drop-menu" id="dropAct">
+                <div class="d-item" data-page="riwayat">📋 Lihat Semua</div>
+                <div class="d-item" id="exportBtn1">⬇️ Ekspor CSV</div>
+                <div class="d-sep"></div>
+                <div class="d-item danger" id="clearHistBtn">🗑️ Hapus Riwayat</div>
+              </div>
+            </div>
+          </div>
+          <div class="filter-row" id="actFilterRow">
+            <button class="fbtn active" data-filter="semua">Semua</button>
+            <button class="fbtn" data-filter="benar">✅ Benar</button>
+            <button class="fbtn" data-filter="salah">❌ Salah</button>
+            <button class="fbtn" data-filter="warna">🎨 Warna</button>
+            <button class="fbtn" data-filter="angka">🔢 Angka</button>
+          </div>
+          <div class="act-list" id="actList"></div>
+        </div>
+        <div class="col-stack">
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">🏆 Skor Sesi</div>
+              <button class="btn-sm" id="newSesiBtn">+ Sesi Baru</button>
+            </div>
+            <div class="ring-wrap">
+              <svg width="118" height="118" viewBox="0 0 118 118">
+                <circle cx="59" cy="59" r="46" fill="none" stroke="#E0E7FF" stroke-width="10"/>
+                <circle cx="59" cy="59" r="46" fill="none" stroke="url(#rg)" stroke-width="10"
+                  stroke-linecap="round" stroke-dasharray="289.03"
+                  stroke-dashoffset="72.26" id="ringCircle" transform="rotate(-90 59 59)"/>
+                <defs>
+                  <linearGradient id="rg" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#4F46E5"/>
+                    <stop offset="100%" stop-color="#059669"/>
+                  </linearGradient>
+                </defs>
+                <text x="59" y="54" text-anchor="middle" font-family="Plus Jakarta Sans,sans-serif" font-size="22" font-weight="800" fill="#0F172A" id="ringText">75%</text>
+                <text x="59" y="70" text-anchor="middle" font-family="Plus Jakarta Sans,sans-serif" font-size="9" fill="#94A3B8">Progress</text>
+              </svg>
+            </div>
+            <div class="mini-grid-2">
+              <div class="mini-cell"><div class="mini-val" style="color:var(--primary)" id="ringBenar">15/20</div><div class="mini-lbl">Benar/Total</div></div>
+              <div class="mini-cell"><div class="mini-val" style="color:var(--amber)">8 mnt</div><div class="mini-lbl">Durasi</div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div class="card-title">📈 Progress Kategori</div></div>
+            <div class="prog-list">
+              <div><div class="prog-top"><span class="prog-label">🔢 Angka</span><span class="prog-pct" style="color:var(--primary)" id="pAngka">80%</span></div><div class="prog-track"><div class="prog-fill" id="pAngkaBar" style="width:80%;background:var(--primary)"></div></div></div>
+              <div><div class="prog-top"><span class="prog-label">🎨 Warna</span><span class="prog-pct" style="color:var(--green)" id="pWarna">70%</span></div><div class="prog-track"><div class="prog-fill" id="pWarnaBar" style="width:70%;background:var(--green)"></div></div></div>
+              <div><div class="prog-top"><span class="prog-label">🎯 Kuis</span><span class="prog-pct" style="color:var(--amber)" id="pKuis">60%</span></div><div class="prog-track"><div class="prog-fill" id="pKuisBar" style="width:60%;background:var(--amber)"></div></div></div>
+              <div><div class="prog-top"><span class="prog-label">🏆 Keseluruhan</span><span class="prog-pct" style="color:var(--purple)" id="pAll">75%</span></div><div class="prog-track"><div class="prog-fill" id="pAllBar" style="width:75%;background:var(--purple)"></div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════ STATISTIK ════ -->
+    <div class="page" id="page-statistik">
+      <div class="pg-title">📊 Statistik Lengkap</div>
+      <div class="pg-sub">Analisis detail performa belajar</div>
+      <div class="grid-6">
+        <div class="sc cp"><div class="sc-ico" style="background:var(--primary-soft)">📅</div><div class="sc-lbl">Hari Aktif</div><div class="sc-val" style="color:var(--primary)">18</div><div class="sc-tr"><span class="up">bulan ini</span></div></div>
+        <div class="sc cg"><div class="sc-ico" style="background:var(--green-soft)">⭐</div><div class="sc-lbl">Skor Terbaik</div><div class="sc-val" style="color:var(--green)">95%</div></div>
+        <div class="sc ca"><div class="sc-ico" style="background:var(--amber-soft)">⏱️</div><div class="sc-lbl">Total Waktu</div><div class="sc-val" style="color:var(--amber)">4.2j</div></div>
+        <div class="sc cv"><div class="sc-ico" style="background:var(--purple-soft)">🎨</div><div class="sc-lbl">Warna Dikenali</div><div class="sc-val" style="color:var(--purple)">8/10</div></div>
+        <div class="sc cb"><div class="sc-ico" style="background:var(--blue-soft)">🔢</div><div class="sc-lbl">Angka Dikenali</div><div class="sc-val" style="color:var(--blue)">9/10</div></div>
+        <div class="sc cr"><div class="sc-ico" style="background:var(--red-soft)">🔥</div><div class="sc-lbl">Streak</div><div class="sc-val" style="color:var(--red)">7 hari</div><div class="sc-tr"><span class="up">Semangat!</span></div></div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-head"><div class="card-title">📈 Grafik Kemajuan Bulanan</div><button class="btn-sm" id="exportBtn2">⬇️ Ekspor</button></div>
+        <div style="position:relative;height:200px;width:100%"><canvas id="statChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">📋 Rekap Per Mode</div></div>
+        <div style="overflow-x:auto">
+          <table class="tbl">
+            <thead><tr><th>Mode</th><th>Sesi</th><th>Benar</th><th>Salah</th><th>Akurasi</th><th>Waktu Rata-rata</th></tr></thead>
+            <tbody>
+              <tr><td>📖 Mode Belajar</td><td>24</td><td>19</td><td>5</td><td><span class="chip green">79%</span></td><td>6.2 mnt</td></tr>
+              <tr><td>❓ Mode Kuis</td><td>18</td><td>12</td><td>6</td><td><span class="chip amber">67%</span></td><td>8.5 mnt</td></tr>
+              <tr><td>🎨 Mode Warna</td><td>30</td><td>25</td><td>5</td><td><span class="chip green">83%</span></td><td>4.1 mnt</td></tr>
+              <tr><td>🔢 Mode Angka</td><td>28</td><td>24</td><td>4</td><td><span class="chip green">86%</span></td><td>5.3 mnt</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════ RIWAYAT ════ -->
+    <div class="page" id="page-riwayat">
+      <div class="pg-title">📋 Riwayat Aktivitas</div>
+      <div class="pg-sub">Log lengkap semua sesi belajar dari MQTT</div>
+      <div class="card">
+        <div class="card-head">
+          <div class="filter-row" id="rwFilterRow" style="margin:0">
+            <button class="fbtn active" data-filter="semua">Semua</button>
+            <button class="fbtn" data-filter="benar">✅ Benar</button>
+            <button class="fbtn" data-filter="salah">❌ Salah</button>
+            <button class="fbtn" data-filter="warna">🎨 Warna</button>
+            <button class="fbtn" data-filter="angka">🔢 Angka</button>
+          </div>
+          <button class="btn-sm" id="exportBtn3">⬇️ CSV</button>
+        </div>
+        <div style="margin-top:14px;overflow-x:auto">
+          <table class="tbl">
+            <thead><tr><th>Waktu</th><th>Mode</th><th>Detail</th><th>Hasil</th><th>Durasi</th></tr></thead>
+            <tbody id="riwayatBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════ SESI ════ -->
+    <div class="page" id="page-sesi">
+      <div class="pg-title">🎯 Sesi Belajar</div>
+      <div class="pg-sub">Pilih mode dan kirim perintah ke ESP32 via MQTT</div>
+      <div class="sesi-grid">
+        <div class="sesi-card s-blue"><div class="sesi-icon">📖</div><div class="sesi-name">Mode Belajar</div><div class="sesi-desc">Belajar angka dan warna dengan panduan audio dan LED.</div><div class="sesi-meta"><span>⏱️ 5–10 mnt</span><span>🎯 Pemula</span></div><button class="btn btn-p" style="width:100%" data-sesi="belajar">▶ Mulai</button></div>
+        <div class="sesi-card s-green"><div class="sesi-icon">❓</div><div class="sesi-name">Mode Kuis</div><div class="sesi-desc">Uji kemampuan dengan kuis interaktif dan skor otomatis.</div><div class="sesi-meta"><span>⏱️ 8–15 mnt</span><span>🎊 Skor</span></div><button class="btn" style="width:100%;background:var(--green);color:#fff" data-sesi="kuis">▶ Mulai</button></div>
+        <div class="sesi-card s-amber"><div class="sesi-icon">🎨</div><div class="sesi-name">Mode Warna</div><div class="sesi-desc">Sensor TCS34725 mendeteksi warna bola realtime via MQTT.</div><div class="sesi-meta"><span>⏱️ 5–8 mnt</span><span>💡 LED</span></div><button class="btn" style="width:100%;background:var(--amber);color:#fff" data-sesi="warna">▶ Mulai</button></div>
+        <div class="sesi-card s-purple"><div class="sesi-icon">🔢</div><div class="sesi-name">Mode Angka</div><div class="sesi-desc">Kenali angka 1–10 dengan umpan balik audio DFPlayer Mini.</div><div class="sesi-meta"><span>⏱️ 5–8 mnt</span><span>🔊 Audio</span></div><button class="btn" style="width:100%;background:var(--purple);color:#fff" data-sesi="angka">▶ Mulai</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title" style="margin-bottom:4px">📌 Cara Pakai Alat</div>
+        <div class="guide-grid">
+          <div class="gs"><div class="gs-num">1️⃣</div><div class="gs-title">Hidupkan Alat</div><div class="gs-desc">Tekan tombol power NUMORA, ESP32 auto-connect ke MQTT broker</div></div>
+          <div class="gs"><div class="gs-num">2️⃣</div><div class="gs-title">Pilih Mode</div><div class="gs-desc">Klik tombol mulai, dashboard publish ke <code>numora/config/mode</code></div></div>
+          <div class="gs"><div class="gs-num">3️⃣</div><div class="gs-title">Masukkan Bola</div><div class="gs-desc">Sensor mendeteksi warna, data dikirim ke dashboard via MQTT</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════ PENCAPAIAN ════ -->
+    <div class="page" id="page-pencapaian">
+      <div class="pg-title">🏆 Pencapaian</div>
+      <div class="pg-sub">Badge dan penghargaan yang diraih</div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-head"><div class="card-title">🌟 Progress Badge</div></div>
+        <div style="display:flex;align-items:center;gap:14px">
+          <span style="font-size:12px;color:var(--text2);white-space:nowrap">7 / 12</span>
+          <div style="flex:1;height:9px;background:var(--surface2);border-radius:99px;overflow:hidden"><div style="width:58%;height:100%;background:linear-gradient(90deg,var(--primary),var(--purple));border-radius:99px"></div></div>
+          <span style="font-weight:800;color:var(--primary)">58%</span>
+        </div>
+      </div>
+      <div class="achv-grid">
+        <div class="achv-card"><div class="achv-ico">🥇</div><div class="achv-name">Bintang Pertama</div><div class="achv-desc">Selesaikan 1 sesi</div></div>
+        <div class="achv-card"><div class="achv-ico">🔥</div><div class="achv-name">Streak 7 Hari</div><div class="achv-desc">Belajar 7 hari berturut</div></div>
+        <div class="achv-card"><div class="achv-ico">🎨</div><div class="achv-name">Master Warna</div><div class="achv-desc">Kenali 8 warna</div></div>
+        <div class="achv-card"><div class="achv-ico">🔢</div><div class="achv-name">Ahli Angka</div><div class="achv-desc">Kenali angka 1–9</div></div>
+        <div class="achv-card"><div class="achv-ico">⚡</div><div class="achv-name">Cepat Tanggap</div><div class="achv-desc">Jawab dalam 3 detik</div></div>
+        <div class="achv-card"><div class="achv-ico">💯</div><div class="achv-name">Sempurna!</div><div class="achv-desc">Skor 100% satu sesi</div></div>
+        <div class="achv-card"><div class="achv-ico">📅</div><div class="achv-name">Rutin Belajar</div><div class="achv-desc">30 hari aktif</div></div>
+        <div class="achv-card locked"><div class="achv-ico">🌈</div><div class="achv-name">Pelangi Lengkap</div><div class="achv-desc">Kenali 10 warna</div></div>
+        <div class="achv-card locked"><div class="achv-ico">🏅</div><div class="achv-name">Juara Kuis</div><div class="achv-desc">Menang 10 kuis</div></div>
+        <div class="achv-card locked"><div class="achv-ico">🚀</div><div class="achv-name">Tanpa Henti</div><div class="achv-desc">100 sesi total</div></div>
+        <div class="achv-card locked"><div class="achv-ico">🌟</div><div class="achv-name">Bintang NUMORA</div><div class="achv-desc">Raih semua badge</div></div>
+        <div class="achv-card locked"><div class="achv-ico">👑</div><div class="achv-name">Legenda</div><div class="achv-desc">Streak 30 hari</div></div>
+      </div>
+    </div>
+
+    <!-- ════ IOT ════ -->
+    <div class="page" id="page-iot">
+      <div class="pg-title">🔌 Koneksi IoT – MQTT</div>
+      <div class="pg-sub">Status perangkat keras NUMORA via MQTT WebSocket TLS</div>
+      <div class="iot-grid">
+        <div class="sensor-card">
+          <div class="sc-title">📡 Info Perangkat & MQTT</div>
+          <div class="sc-row"><span>Perangkat</span><span class="sc-val">NUMORA-01</span></div>
+          <div class="sc-row"><span>Mikrokontroler</span><span class="sc-val">ESP32 DevKit V1</span></div>
+          <div class="sc-row"><span>Protokol IoT</span><span class="sc-val">MQTT v3.1.1</span></div>
+          <div class="sc-row"><span>Broker</span><span class="sc-val" id="iotBroker">broker.hivemq.com</span></div>
+          <div class="sc-row"><span>Port WebSocket</span><span class="sc-val">8884 (WSS/TLS)</span></div>
+          <div class="sc-row"><span>Client ID</span><span class="sc-val" id="iotClientId">numora-web-…</span></div>
+          <div class="sc-row"><span>Status Broker</span><span class="chip amber" id="iotStatusChip">⬤ Menghubungkan…</span></div>
+          <div class="sc-row"><span>Uptime Alat</span><span class="sc-val" id="uptimeVal">–</span></div>
+          <div style="display:flex;gap:8px;margin-top:14px">
+            <button class="btn btn-p" style="flex:1;padding:9px" id="reconnectBtn">🔄 Reconnect</button>
+            <button class="btn btn-s" style="flex:1;padding:9px" id="pingBtn">📶 Ping</button>
+          </div>
+        </div>
+        <div class="sensor-card">
+          <div class="sc-title">🎨 Sensor Warna (TCS34725)</div>
+          <div class="sc-row"><span>Status</span><span class="chip green">Aktif</span></div>
+          <div class="sc-row"><span>Merah (R)</span><span class="sc-val" id="rVal">–</span></div>
+          <div class="sc-row"><span>Hijau (G)</span><span class="sc-val" id="gVal">–</span></div>
+          <div class="sc-row"><span>Biru (B)</span><span class="sc-val" id="bVal">–</span></div>
+          <div class="sc-row"><span>Terdeteksi</span><span class="sc-val" id="colorDet">–</span></div>
+          <div style="margin-top:10px">
+            <div style="font-size:10px;font-weight:800;color:var(--text3);margin-bottom:7px">LED — Klik untuk test via MQTT</div>
+            <div class="led-row" id="ledGrid">
+              <div class="led" style="background:#EF4444" data-color="Merah"></div>
+              <div class="led" style="background:#10B981" data-color="Hijau"></div>
+              <div class="led" style="background:#3B82F6" data-color="Biru"></div>
+              <div class="led" style="background:#F59E0B" data-color="Kuning"></div>
+              <div class="led" style="background:#8B5CF6" data-color="Ungu"></div>
+              <div class="led" style="background:#F97316" data-color="Oranye"></div>
+            </div>
+          </div>
+        </div>
+        <div class="sensor-card">
+          <div class="sc-title">🔊 Modul Audio (DFPlayer Mini)</div>
+          <div class="sc-row"><span>Status</span><span class="chip green">Aktif</span></div>
+          <div class="sc-row"><span>Volume</span><span class="sc-val" id="volVal">75%</span></div>
+          <div class="sc-row"><span>File Audio</span><span class="sc-val">24 file</span></div>
+          <div class="sc-row"><span>Topic Kontrol</span><span class="sc-val" style="font-size:10px">numora/cmd/audio</span></div>
+          <div style="display:flex;align-items:center;gap:9px;margin:12px 0 10px">
+            <span>🔈</span><input type="range" min="0" max="100" value="75" style="flex:1;accent-color:var(--primary)" id="volSlider"><span>🔊</span>
+          </div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap">
+            <button class="btn-sm" id="testAngkaBtn">▶ Angka</button>
+            <button class="btn-sm" id="testWarnaBtn">▶ Warna</button>
+            <button class="btn-sm" id="stopAudioBtn">⏹ Stop</button>
+          </div>
+        </div>
+        <div class="sensor-card">
+          <div class="sc-title">📊 Statistik Sistem</div>
+          <div class="sc-row"><span>CPU Usage</span><span class="sc-val" id="cpuVal">–</span></div>
+          <div class="sc-row"><span>RAM Free</span><span class="sc-val" id="ramVal">–</span></div>
+          <div class="sc-row"><span>WiFi Signal</span><span class="sc-val" id="rssiVal">–</span></div>
+          <div class="sc-row"><span>Suhu CPU</span><span class="sc-val" id="tempVal">–</span></div>
+          <div class="sc-row"><span>Baterai</span><span class="sc-val" id="batIot">–</span></div>
+          <div class="sc-row"><span>Firmware</span><span class="sc-val">v2.0.0-MQTT</span></div>
+          <button class="btn btn-s" style="width:100%;margin-top:14px;padding:9px" id="restartBtn">🔄 Restart Perangkat</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">📡 Monitor Topic MQTT (Live)</div><button class="btn-sm" id="clearMqttLog">🗑️ Clear</button></div>
+        <div class="mqtt-log" id="mqttLog"><span class="log-t">// Menunggu pesan MQTT masuk…</span></div>
+      </div>
+    </div>
+
+    <!-- ════ PANDUAN ════ -->
+    <div class="page" id="page-panduan">
+      <div class="pg-title">📡 Panduan Integrasi MQTT + ESP32</div>
+      <div class="pg-sub">Langkah menghubungkan alat NUMORA ke website via protokol MQTT</div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title" style="margin-bottom:12px">🗺️ Alur Sistem</div>
+        <div style="background:var(--surface2);border-radius:12px;padding:16px;font-size:13px;text-align:center;line-height:3;color:var(--text2)">
+          <b style="color:var(--text)">Sensor TCS34725</b> → <b style="color:var(--text)">ESP32</b> → WiFi → <b style="color:var(--amber)">MQTT Broker (HiveMQ)</b> → WebSocket TLS → <b style="color:var(--primary)">Website NUMORA</b>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px">
+          <div style="background:var(--primary-soft);border-radius:10px;padding:13px"><b style="color:var(--primary);display:block;margin-bottom:6px;font-size:12px">📤 Publish (ESP32 → Web)</b><div style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text2);line-height:1.9">numora/sensor<br>numora/stats<br>numora/riwayat<br>numora/status</div></div>
+          <div style="background:var(--green-soft);border-radius:10px;padding:13px"><b style="color:#065F46;display:block;margin-bottom:6px;font-size:12px">📥 Subscribe (Web → ESP32)</b><div style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text2);line-height:1.9">numora/config/mode<br>numora/cmd/audio<br>numora/cmd/led<br>numora/cmd/restart</div></div>
+          <div style="background:var(--amber-soft);border-radius:10px;padding:13px"><b style="color:#92400E;display:block;margin-bottom:6px;font-size:12px">🔧 Konfigurasi MQTT</b><div style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text2);line-height:1.9">QoS: 1<br>Retain: true<br>TLS: aktif<br>Keep-alive: 60s</div></div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title" style="margin-bottom:12px">⚙️ Kode ESP32 (Ringkasan)</div>
+        <div class="code-block"><span class="cm">// Library: PubSubClient, Adafruit TCS34725, DFRobotDFPlayerMini, ArduinoJson</span>
+<span class="kw">#define</span> WIFI_SSID   <span class="str">"NAMA_WIFI"</span>
+<span class="kw">#define</span> MQTT_HOST   <span class="str">"broker.hivemq.com"</span>
+<span class="kw">#define</span> MQTT_PORT   <span class="num">8883</span>   <span class="cm">// TLS (ESP32) — Website pakai port 8884 (WSS)</span>
+
+<span class="cm">// Publish : numora/sensor · numora/stats · numora/riwayat</span>
+<span class="cm">// Subscribe: numora/config/mode · numora/cmd/audio · numora/cmd/led</span>
+
+<span class="kw">void</span> <span class="fn">loop</span>() {
+  tcs.<span class="fn">getRawData</span>(&r, &g, &b, &c);
+  String warna = <span class="fn">deteksiWarna</span>(r, g, b);
+  doc[<span class="str">"warna"</span>] = warna; doc[<span class="str">"r"</span>] = r; doc[<span class="str">"g"</span>] = g; doc[<span class="str">"b"</span>] = b;
+  mqttClient.<span class="fn">publish</span>(<span class="str">"numora/sensor"</span>, buf);
+}</div>
+        <p style="font-size:11.5px;color:var(--text2);margin-top:10px">File lengkap di <b>esp32_code/esp32_numora.ino</b> dalam paket ZIP.</p>
+      </div>
+      <div class="card">
+        <div class="card-title" style="margin-bottom:14px">🚀 Deploy ke Vercel (Gratis)</div>
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <div style="display:flex;gap:10px;font-size:12px;align-items:flex-start"><span style="background:var(--green);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;flex-shrink:0;margin-top:1px">1</span><span>Extract ZIP → folder <b>numora_mqtt/</b> berisi <code>index.html</code>, <code>config.js</code>, <code>README.md</code>, <code>esp32_code/</code></span></div>
+          <div style="display:flex;gap:10px;font-size:12px;align-items:flex-start"><span style="background:var(--green);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;flex-shrink:0;margin-top:1px">2</span><span>Upload ke GitHub repo baru</span></div>
+          <div style="display:flex;gap:10px;font-size:12px;align-items:flex-start"><span style="background:var(--green);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;flex-shrink:0;margin-top:1px">3</span><span>Buka <b>vercel.com</b> → Import repo → Deploy → dapat link <b>numora-pkm.vercel.app</b></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════ PENGATURAN ════ -->
+    <div class="page" id="page-pengaturan">
+      <div class="pg-title">⚙️ Pengaturan</div>
+      <div class="pg-sub">Konfigurasi aplikasi, perangkat, dan koneksi MQTT</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div class="card">
+          <div class="ss-title">Profil Pengguna</div>
+          <div class="s-row"><div><div class="s-label">Nama</div><div class="s-sub" id="settingNama">Adit</div></div><button class="btn-sm" id="editProfileBtn">Edit</button></div>
+          <div class="s-row"><div class="s-label">Kesulitan</div><select class="form-input" style="width:110px" id="diffSelect"><option>Mudah</option><option selected>Sedang</option><option>Sulit</option></select></div>
+          <div class="s-row"><div class="s-label">Bahasa</div><select class="form-input" style="width:110px" id="langSelect"><option selected>Indonesia</option><option>English</option></select></div>
+          <div style="margin-top:18px" class="ss-title">Notifikasi</div>
+          <div class="s-row"><div class="s-label">Notif Sesi Selesai</div><div class="toggle on" data-setting="n1"></div></div>
+          <div class="s-row"><div class="s-label">Pengingat Harian</div><div class="toggle on" data-setting="n2"></div></div>
+          <div class="s-row"><div class="s-label">Notif Pencapaian</div><div class="toggle on" data-setting="n3"></div></div>
+        </div>
+        <div class="card">
+          <div class="ss-title">Konfigurasi MQTT</div>
+          <div class="s-row"><div class="s-label">Broker Host</div><input class="form-input" style="width:180px" id="mqttHost" value="broker.hivemq.com"></div>
+          <div class="s-row"><div class="s-label">Port WebSocket</div><input class="form-input" style="width:80px" id="mqttPort" value="8884"></div>
+          <div class="s-row"><div class="s-label">Username</div><input class="form-input" style="width:130px" id="mqttUser" placeholder="(kosong = publik)"></div>
+          <div class="s-row"><div class="s-label">Password</div><input class="form-input" type="password" style="width:130px" id="mqttPass"></div>
+          <div class="s-row"><div class="s-label">Auto-Reconnect</div><div class="toggle on" data-setting="mqtt-auto"></div></div>
+          <button class="btn btn-p" style="width:100%;margin-top:12px" id="saveMqttBtn">💾 Simpan & Reconnect</button>
+          <div style="margin-top:18px" class="ss-title">Perangkat NUMORA</div>
+          <div class="s-row"><div class="s-label">Audio Feedback</div><div class="toggle on" data-setting="d2"></div></div>
+          <div class="s-row"><div class="s-label">LED Indikator</div><div class="toggle on" data-setting="d3"></div></div>
+          <div class="s-row"><div class="s-label">Sensitivitas</div><select class="form-input" style="width:90px" id="sensorSel"><option>Rendah</option><option>Sedang</option><option selected>Tinggi</option></select></div>
+        </div>
+        <div class="card">
+          <div class="ss-title">Data & Privasi</div>
+          <div class="s-row"><div class="s-label">Auto Simpan Riwayat</div><div class="toggle on" data-setting="d4"></div></div>
+          <div class="s-row"><div class="s-label">Ekspor CSV</div><button class="btn-sm" id="exportBtnSetting">⬇️ Unduh</button></div>
+          <div class="s-row"><div class="s-label">Hapus Semua Data</div><button class="btn-sm" style="color:var(--red);border-color:var(--red-soft)" id="deleteAllBtn">🗑️ Hapus</button></div>
+        </div>
+        <div class="card">
+          <div class="ss-title">Tentang Aplikasi</div>
+          <div class="s-row"><div class="s-label">Versi</div><b style="font-size:12px">2.0.0-MQTT</b></div>
+          <div class="s-row"><div class="s-label">Protokol IoT</div><span class="chip teal">MQTT v3.1.1</span></div>
+          <div class="s-row"><div class="s-label">Program</div><span style="font-size:12px">PKKM FTI ITERA 2026</span></div>
+          <div class="s-row"><div class="s-label">Produk</div><span style="font-size:12px">NUMORA — Number &amp; Color Learning Arena</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════ PROFIL ════ -->
+    <div class="page" id="page-profil">
+      <div class="pg-title">👤 Profil</div>
+      <div class="pg-sub">Data pengguna alat NUMORA</div>
+      <div style="display:grid;grid-template-columns:260px 1fr;gap:16px">
+        <div class="card" style="text-align:center">
+          <div style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#4F46E5,#7C3AED);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:26px;margin:0 auto 14px" id="profileAvatar">A</div>
+          <div style="font-weight:800;font-size:16px;margin-bottom:4px" id="profileNameShow">Adit</div>
+          <div style="color:var(--text3);font-size:12px;margin-bottom:14px">Siswa SLB · Kelas 3</div>
+          <span class="chip green">● Aktif Belajar</span>
+          <div style="margin-top:18px"><button class="btn btn-p" style="width:100%" id="editProfileBtn2">✏️ Edit Profil</button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">📊 Ringkasan Performa</div></div>
+          <div class="mini-grid">
+            <div class="mini-cell"><div class="mini-val" style="color:var(--primary)" id="profTotal">20</div><div class="mini-lbl">Total Percobaan</div></div>
+            <div class="mini-cell"><div class="mini-val" style="color:var(--green)" id="profBenar">15</div><div class="mini-lbl">Jawaban Benar</div></div>
+            <div class="mini-cell"><div class="mini-val" style="color:var(--amber)" id="profProg">75%</div><div class="mini-lbl">Progress</div></div>
+            <div class="mini-cell"><div class="mini-val" style="color:var(--purple)">7</div><div class="mini-lbl">Badge</div></div>
+          </div>
+          <div class="card-head" style="margin-top:18px;margin-bottom:10px"><div class="card-title">🏆 Badge Terakhir</div></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <span class="chip indigo">🥇 Bintang Pertama</span>
+            <span class="chip indigo">🔥 Streak 7 Hari</span>
+            <span class="chip indigo">🎨 Master Warna</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+  <div class="footer">
+    <span>NUMORA · PKKM FTI ITERA 2026 · <span id="footerMqtt">MQTT: ⏳</span></span>
+    <span>Broker: <b id="footerBroker">broker.hivemq.com:8884</b> · MQTT v3.1.1 WebSocket TLS</span>
+  </div>
+</div><!-- /main -->
+</div><!-- /app -->
+
+<!-- TOASTS -->
+<div class="toast-stack" id="toastStack"></div>
+
+<!-- MODALS -->
+<div class="modal-bg" id="profileModal">
+  <div class="modal">
+    <div class="modal-title">✏️ Edit Profil</div>
+    <div class="fg"><label class="fl">Nama Pengguna</label><input class="form-input full" id="profileNameInput" value="Adit"></div>
+    <div class="fg"><label class="fl">Kelas / Level</label><input class="form-input full" id="profileKelas" value="Kelas 3"></div>
+    <div class="fg"><label class="fl">Nama Guru</label><input class="form-input full" id="profileGuru" value="Bu Sari"></div>
+    <div class="modal-footer">
+      <button class="btn btn-s" data-close="profileModal">Batal</button>
+      <button class="btn btn-p" id="saveProfileBtn">💾 Simpan</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="sesiModal">
+  <div class="modal">
+    <div class="modal-title">🎯 Mulai Sesi Baru</div>
+    <div class="fg"><label class="fl">Mode</label><input class="form-input full" id="sesiModeInput" value="Mode Belajar"></div>
+    <div class="fg"><label class="fl">Durasi (menit)</label><input class="form-input full" type="number" id="sesiDurInput" value="10" min="1" max="60"></div>
+    <div style="background:var(--primary-soft);border-radius:10px;padding:11px 13px;font-size:11.5px;color:var(--primary);margin-bottom:4px">📡 Mode dikirim via topic: <b>numora/config/mode</b></div>
+    <div class="modal-footer">
+      <button class="btn btn-s" data-close="sesiModal">Batal</button>
+      <button class="btn btn-p" id="confirmSesiBtn">▶ Mulai & Kirim MQTT</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="deleteModal">
+  <div class="modal">
+    <div class="modal-title">🗑️ Hapus Semua Data</div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:20px">Data riwayat lokal akan dihapus. Data di MQTT broker tidak terpengaruh.</p>
+    <div class="modal-footer">
+      <button class="btn btn-s" data-close="deleteModal">Batal</button>
+      <button class="btn btn-d" id="confirmDeleteBtn">Hapus</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════ MQTT CONFIG ════════
+let MCFG = {
+  host:'broker.hivemq.com', port:8884, protocol:'wss',
+  username:'', password:'',
+  clientId:'numora-web-'+Math.random().toString(16).substr(2,8)
+};
+let mqttClient=null, riwayat=[], statChartInst=null, barChartInst=null;
+const DEMO_DATA=[
+  {time:'10:09',mode:'Mode Warna',detail:'Merah',hasil:'benar',durasi:'2s'},
+  {time:'10:07',mode:'Mode Angka',detail:'Tiga',hasil:'benar',durasi:'3s'},
+  {time:'10:04',mode:'Mode Kuis',detail:'Lima',hasil:'salah',durasi:'5s'},
+  {time:'09:58',mode:'Mode Warna',detail:'Biru',hasil:'benar',durasi:'2s'},
+  {time:'09:55',mode:'Mode Angka',detail:'Satu',hasil:'benar',durasi:'1s'},
+];
+riwayat=[...DEMO_DATA];
+let notifs=[
+  {title:'NUMORA Dashboard Aktif',desc:'Sistem siap digunakan',time:'Baru saja',unread:true},
+  {title:'Mode Belajar Aktif',desc:'Sesi dimulai',time:'5 mnt lalu',unread:true},
+  {title:'Pencapaian Baru! 🏅',desc:'Badge Bintang Pertama diraih',time:'1 jam lalu',unread:false},
+];
+
+// ════════ CHART.JS ════════
+const PERIODS = {
+  minggu:{labels:['Sen','Sel','Rab','Kam','Jum','Sab','Min'],benar:[3,5,4,7,6,8,5],salah:[2,1,2,1,1,0,1]},
+  bulan:{labels:['M1','M2','M3','M4'],benar:[18,22,25,28],salah:[6,5,4,3]},
+  '3bulan':{labels:['Jan','Feb','Mar'],benar:[60,70,85],salah:[20,16,12]}
+};
+
+function buildBarChart(period) {
+  const canvas = document.getElementById('barChart');
+  if (!canvas) return;
+  const d = PERIODS[period];
+  if (barChartInst) { barChartInst.destroy(); barChartInst=null; }
+  barChartInst = new Chart(canvas.getContext('2d'), {
+    type:'bar',
+    data:{
+      labels:d.labels,
+      datasets:[
+        {label:'Benar',data:d.benar,backgroundColor:'rgba(5,150,105,0.82)',borderRadius:6,borderSkipped:false},
+        {label:'Salah',data:d.salah,backgroundColor:'rgba(220,38,38,0.76)',borderRadius:6,borderSkipped:false}
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'#0F172A',padding:10,cornerRadius:8,
+          titleFont:{family:"'Plus Jakarta Sans'",size:12,weight:'700'},
+          bodyFont:{family:"'Plus Jakarta Sans'",size:11}
+        }
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{font:{family:"'Plus Jakarta Sans'",size:11},color:'#94A3B8'},border:{display:false}},
+        y:{grid:{color:'rgba(224,231,255,0.7)'},ticks:{font:{family:"'Plus Jakarta Sans'",size:10},color:'#94A3B8',maxTicksLimit:5},border:{display:false}}
+      },
+      animation:{duration:450,easing:'easeOutQuart'},
+      barPercentage:0.7, categoryPercentage:0.65
+    }
+  });
+  const tb=d.benar.reduce((a,b)=>a+b,0), ts=d.salah.reduce((a,b)=>a+b,0);
+  setText('mTB',tb); setText('mTS',ts);
+  setText('mAk',tb+ts?Math.round(tb/(tb+ts)*100)+'%':'–');
+  setText('mSe',d.labels.length);
+}
+
+function buildStatChart() {
+  const canvas=document.getElementById('statChart');
+  if(!canvas) return;
+  if(statChartInst){statChartInst.destroy();statChartInst=null;}
+  statChartInst=new Chart(canvas.getContext('2d'),{
+    type:'line',
+    data:{
+      labels:['Jan','Feb','Mar','Apr','Mei','Jun'],
+      datasets:[
+        {label:'Benar',data:[12,19,25,32,38,45],borderColor:'#059669',backgroundColor:'rgba(5,150,105,.1)',fill:true,tension:0.4,pointRadius:4,pointBackgroundColor:'#059669'},
+        {label:'Salah',data:[8,6,7,5,4,3],borderColor:'#DC2626',backgroundColor:'rgba(220,38,38,.08)',fill:true,tension:0.4,pointRadius:4,pointBackgroundColor:'#DC2626'}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{labels:{font:{family:"'Plus Jakarta Sans'",size:11},color:'#475569',boxWidth:10,boxHeight:10}},
+        tooltip:{backgroundColor:'#0F172A',padding:10,cornerRadius:8,titleFont:{family:"'Plus Jakarta Sans'",size:12,weight:'700'},bodyFont:{family:"'Plus Jakarta Sans'",size:11}}
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{font:{family:"'Plus Jakarta Sans'",size:10},color:'#94A3B8'},border:{display:false}},
+        y:{grid:{color:'rgba(224,231,255,.7)'},ticks:{font:{family:"'Plus Jakarta Sans'",size:10},color:'#94A3B8',maxTicksLimit:5},border:{display:false}}
+      },
+      animation:{duration:600}
+    }
+  });
+}
+
+// Period buttons
+document.querySelectorAll('[data-period]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('[data-period]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    buildBarChart(btn.dataset.period);
+  });
+});
+
+// ════════ UTILS ════════
+function setText(id,val){const e=document.getElementById(id);if(e)e.textContent=val;}
+function timeNow(){return new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+function colorEmoji(w){const m={merah:'🔴',hijau:'🟢',biru:'🔵',kuning:'🟡',ungu:'🟣',oranye:'🟠',putih:'⚪',hitam:'⚫'};return m[(w||'').toLowerCase()]||'⚪';}
+function toast(msg,type='info'){const d=document.createElement('div');d.className='toast '+type;d.textContent=msg;document.getElementById('toastStack').appendChild(d);setTimeout(()=>d.remove(),3400);}
+function openModal(id){closeAll();document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+function closeAll(){document.querySelectorAll('.drop-menu,.notif-panel').forEach(e=>e.classList.remove('open'));}
+document.querySelectorAll('.modal-bg').forEach(bg=>bg.addEventListener('click',e=>{if(e.target===bg)bg.classList.remove('open');}));
+document.querySelectorAll('[data-close]').forEach(btn=>btn.addEventListener('click',()=>closeModal(btn.dataset.close)));
+
+// ════════ NAVIGATION ════════
+const PAGE_NAMES={dashboard:'Dashboard',statistik:'Statistik',riwayat:'Riwayat Aktivitas',sesi:'Sesi Belajar',pencapaian:'Pencapaian',iot:'Koneksi IoT',panduan:'Panduan MQTT',pengaturan:'Pengaturan',profil:'Profil'};
+const SEARCH_IDX=Object.entries(PAGE_NAMES).map(([k,v])=>({page:k,label:v}));
+
+function navTo(page){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const pg=document.getElementById('page-'+page);if(pg)pg.classList.add('active');
+  const nav=document.querySelector(`.nav-item[data-page="${page}"]`);if(nav)nav.classList.add('active');
+  setText('breadcrumb',PAGE_NAMES[page]||page);
+  closeAll();
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('overlay').classList.remove('open');
+  if(page==='statistik'&&!statChartInst) setTimeout(buildStatChart,80);
+}
+document.querySelectorAll('.nav-item[data-page]').forEach(el=>el.addEventListener('click',()=>navTo(el.dataset.page)));
+document.querySelectorAll('[data-page]:not(.nav-item)').forEach(el=>el.addEventListener('click',()=>navTo(el.dataset.page)));
+
+// search
+const si=document.getElementById('searchInput'), sd=document.getElementById('searchDrop');
+si.addEventListener('input',()=>{
+  const v=si.value.toLowerCase().trim();
+  if(!v){sd.classList.remove('open');return;}
+  const res=SEARCH_IDX.filter(s=>s.label.toLowerCase().includes(v));
+  if(!res.length){sd.classList.remove('open');return;}
+  sd.innerHTML=res.map(r=>`<div class="s-item" data-p="${r.page}">🔍 ${r.label}</div>`).join('');
+  sd.querySelectorAll('.s-item').forEach(el=>el.addEventListener('mousedown',()=>{navTo(el.dataset.p);si.value='';sd.classList.remove('open');}));
+  sd.classList.add('open');
+});
+si.addEventListener('blur',()=>setTimeout(()=>sd.classList.remove('open'),160));
+
+// hamburger
+document.getElementById('hamburger').addEventListener('click',()=>{
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('overlay').classList.toggle('open');
+});
+document.getElementById('overlay').addEventListener('click',()=>{
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('overlay').classList.remove('open');
+});
+document.addEventListener('click',closeAll);
+
+// ════════ MQTT ════════
+function setMqttStatus(s){
+  const M={
+    connecting:{label:'⬤ Menghubungkan…',cls:'amber',dot:'var(--amber)',dev:'Menghubungkan…'},
+    connected:  {label:'⬤ Terhubung',      cls:'green',dot:'var(--green)',dev:'Alat Terhubung via MQTT'},
+    disconnected:{label:'⬤ Terputus',      cls:'red',  dot:'var(--red)', dev:'Alat Terputus'},
+    error:      {label:'⬤ Error',          cls:'red',  dot:'var(--red)', dev:'Koneksi Error'},
+  };
+  const st=M[s]||M.disconnected;
+  ['mqttTopChip','mqttBarChip','iotStatusChip'].forEach(id=>{const e=document.getElementById(id);if(e){e.className='chip '+st.cls;e.textContent=st.label;}});
+  setText('mqttBarLabel','🔌 MQTT · '+st.label);
+  setText('deviceLabel',st.dev);
+  setText('footerMqtt','MQTT: '+st.label);
+  const dot=document.getElementById('pulseDot');if(dot)dot.style.background=st.dot;
+  const chip=document.getElementById('onlineChip');if(chip){chip.className='chip '+(s==='connected'?'green':'red');chip.textContent=s==='connected'?'● Online':'● Offline';}
+}
+function mqttLog(topic,payload){
+  const log=document.getElementById('mqttLog');if(!log)return;
+  const div=document.createElement('div');
+  div.innerHTML=`<span class="log-t">[${timeNow()}]</span> <span class="log-tp">${topic}</span> <span class="log-d">→ ${String(payload).substring(0,120)}</span>`;
+  log.appendChild(div);log.scrollTop=log.scrollHeight;
+  while(log.children.length>80)log.removeChild(log.firstChild);
+  setText('mqttLastMsg','Terakhir: '+timeNow());
+}
+function pubMqtt(topic,payload){
+  if(!mqttClient||!mqttClient.connected){toast('MQTT belum terhubung!','error');return;}
+  const msg=typeof payload==='string'?payload:JSON.stringify(payload);
+  mqttClient.publish(topic,msg,{qos:1},err=>{if(!err)mqttLog(topic,msg);});
+}
+function connectMqtt(){
+  if(mqttClient){try{mqttClient.end(true);}catch(e){}mqttClient=null;}
+  setMqttStatus('connecting');
+  MCFG.clientId='numora-web-'+Math.random().toString(16).substr(2,8);
+  setText('iotClientId',MCFG.clientId);setText('iotBroker',MCFG.host);
+  setText('mqttBrokerShow',MCFG.host+':'+MCFG.port);setText('footerBroker',MCFG.host+':'+MCFG.port);
+  const url=`${MCFG.protocol}://${MCFG.host}:${MCFG.port}/mqtt`;
+  const opts={clientId:MCFG.clientId,clean:true,reconnectPeriod:5000,connectTimeout:10000,
+    will:{topic:'numora/status',payload:JSON.stringify({status:'offline',device:'web'}),qos:1,retain:true}};
+  if(MCFG.username){opts.username=MCFG.username;opts.password=MCFG.password;}
+  try{mqttClient=mqtt.connect(url,opts);}catch(e){setMqttStatus('error');toast('MQTT: '+e.message,'error');return;}
+  mqttClient.on('connect',()=>{
+    setMqttStatus('connected');toast('✅ MQTT Terhubung ke '+MCFG.host,'success');
+    mqttClient.subscribe('numora/#',{qos:1});
+    pubMqtt('numora/status',{status:'online',device:'web-dashboard',ts:Date.now()});
+  });
+  mqttClient.on('message',(topic,msg)=>{
+    const p=msg.toString();mqttLog(topic,p);
+    try{handleMsg(topic,JSON.parse(p));}catch(e){handleMsg(topic,{raw:p});}
+  });
+  mqttClient.on('reconnect',()=>setMqttStatus('connecting'));
+  mqttClient.on('close',()=>setMqttStatus('disconnected'));
+  mqttClient.on('offline',()=>setMqttStatus('disconnected'));
+  mqttClient.on('error',e=>{setMqttStatus('error');toast('MQTT: '+e.message,'error');});
+}
+function handleMsg(topic,data){
+  if(topic.startsWith('numora/sensor')){
+    setText('liveWarna',data.warna||'–');setText('liveR',data.r??'–');setText('liveG',data.g??'–');setText('liveB',data.b??'–');
+    setText('liveRSSI',data.rssi?data.rssi+' dBm':'–');
+    setText('rVal',data.r??'–');setText('gVal',data.g??'–');setText('bVal',data.b??'–');
+    setText('colorDet',(data.warna||'–')+' '+colorEmoji(data.warna||''));
+    if(data.cpu)setText('cpuVal',data.cpu+'%');if(data.ram)setText('ramVal',data.ram+' KB');
+    if(data.rssi)setText('rssiVal',data.rssi+' dBm');if(data.temp)setText('tempVal',data.temp+'°C');
+    if(data.baterai!==undefined)setText('batIot',data.baterai+'%');
+    if(data.uptime)setText('uptimeVal',data.uptime);
+  }
+  if(topic.startsWith('numora/stats')){
+    const t=data.total??0,b=data.benar??0,s=data.salah??0,pct=t?Math.round(b/t*100):0;
+    setText('statTotal',t);setText('statBenar',b);setText('statSalah',s);setText('statProg',pct+'%');
+    setText('profTotal',t);setText('profBenar',b);setText('profProg',pct+'%');setText('ringBenar',b+'/'+t);
+    updateRing(pct);updateProg({benar:b,total:t});
+  }
+  if(topic.startsWith('numora/riwayat')){
+    const item=Array.isArray(data)?data[0]:data;
+    if(item&&item.mode){riwayat.unshift(item);if(riwayat.length>100)riwayat.pop();}
+    renderAct(riwayat,'semua');renderRwTable(riwayat,'semua');setText('badgeRw',riwayat.length);
+  }
+}
+
+// ════════ RING ════════
+function updateRing(pct){
+  const circ=289.03,offset=circ-(pct/100*circ);
+  const el=document.getElementById('ringCircle');if(el)el.setAttribute('stroke-dashoffset',offset);
+  setText('ringText',pct+'%');
+}
+function updateProg(stats){
+  const t=stats.total||1,b=stats.benar||0,p=Math.round(b/t*100);
+  [['Angka',Math.min(p*1.1,100),'primary'],['Warna',Math.min(p,100),'green'],['Kuis',Math.min(p*.85,100),'amber'],['All',p,'purple']].forEach(([k,v])=>{
+    const pEl=document.getElementById('p'+k),bEl=document.getElementById('p'+k+'Bar');
+    if(pEl)pEl.textContent=Math.round(v)+'%';if(bEl)bEl.style.width=Math.round(v)+'%';
+  });
+}
+
+// ════════ ACTIVITY ════════
+function filterAct(items,f){
+  if(f==='semua')return items;
+  if(f==='benar')return items.filter(a=>a.hasil==='benar');
+  if(f==='salah')return items.filter(a=>a.hasil==='salah');
+  if(f==='warna')return items.filter(a=>(a.mode||'').toLowerCase().includes('warna'));
+  if(f==='angka')return items.filter(a=>(a.mode||'').toLowerCase().includes('angka'));
+  return items;
+}
+function renderAct(items,f){
+  const el=document.getElementById('actList');if(!el)return;
+  const list=filterAct(items,f);
+  if(!list.length){el.innerHTML='<div class="empty">📭 Belum ada aktivitas</div>';return;}
+  el.innerHTML=list.slice(0,25).map(a=>`
+    <div class="act-item">
+      <div class="act-ico">${a.hasil==='benar'?'✅':'❌'}</div>
+      <div class="act-body"><div class="act-title">${a.mode||'–'} · ${a.detail||'–'}</div><div class="act-time">${a.time||'–'} · ${a.durasi||'–'}</div></div>
+      <span class="chip ${a.hasil==='benar'?'green':'red'}">${a.hasil||'–'}</span>
+    </div>`).join('');
+}
+function renderRwTable(items,f){
+  const el=document.getElementById('riwayatBody');if(!el)return;
+  const list=filterAct(items,f);
+  if(!list.length){el.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:24px">Belum ada data</td></tr>';return;}
+  el.innerHTML=list.map(a=>`<tr>
+    <td><span style="font-family:'JetBrains Mono',monospace;font-size:11px">${a.time||'–'}</span></td>
+    <td>${a.mode||'–'}</td><td>${a.detail||'–'}</td>
+    <td><span class="chip ${a.hasil==='benar'?'green':'red'}">${a.hasil||'–'}</span></td>
+    <td>${a.durasi||'–'}</td>
+  </tr>`).join('');
+}
+function setupFilter(barId,fn){
+  document.getElementById(barId)?.querySelectorAll('.fbtn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.getElementById(barId).querySelectorAll('.fbtn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');fn(riwayat,btn.dataset.filter);
+    });
+  });
+}
+setupFilter('actFilterRow',renderAct);
+setupFilter('rwFilterRow',renderRwTable);
+
+// ════════ NOTIF ════════
+function renderNotifs(){
+  const el=document.getElementById('notifList');if(!el)return;
+  el.innerHTML=notifs.map(n=>`<div class="notif-item ${n.unread?'unread':''}"><div style="font-size:22px">🔔</div><div><div class="ni-title">${n.title}</div><div class="ni-desc">${n.desc}</div><div class="ni-time">${n.time}</div></div></div>`).join('');
+  const unread=notifs.filter(n=>n.unread).length;
+  const dot=document.getElementById('ndot');if(dot)dot.style.display=unread?'block':'none';
+}
+document.getElementById('notifBtn').addEventListener('click',e=>{e.stopPropagation();document.getElementById('notifPanel').classList.toggle('open');});
+document.getElementById('clearNotif').addEventListener('click',()=>{notifs.forEach(n=>n.unread=false);renderNotifs();toast('Semua notif dibaca','');});
+
+// ════════ MODE TOGGLES ════════
+document.querySelectorAll('.toggle[data-toggle]').forEach(tog=>{
+  tog.addEventListener('click',()=>{
+    tog.classList.toggle('on');
+    const mode=tog.dataset.toggle,on=tog.classList.contains('on');
+    const item=tog.closest('.mode-item');
+    if(item){item.classList.toggle('active',on);item.querySelector('.mode-sub').textContent=on?'● Aktif':'Tidak aktif';}
+    if(on){pubMqtt('numora/config/mode',{mode,ts:Date.now()});toast('Mode '+mode+' dikirim ke ESP32','success');}
+  });
+});
+document.querySelectorAll('.mode-item[data-mode]').forEach(item=>{
+  item.addEventListener('click',e=>{if(!e.target.closest('.toggle'))item.querySelector('.toggle').click();});
+});
+document.getElementById('resetAllMode').addEventListener('click',()=>{toast('Mode direset','warning');closeAll();});
+document.getElementById('offAllMode').addEventListener('click',()=>{
+  document.querySelectorAll('.toggle[data-toggle]').forEach(t=>{t.classList.remove('on');const it=t.closest('.mode-item');if(it){it.classList.remove('active');it.querySelector('.mode-sub').textContent='Tidak aktif';}});
+  toast('Semua mode nonaktif','error');closeAll();
+});
+
+// ════════ SESI ════════
+document.getElementById('newSesiBtn').addEventListener('click',()=>openModal('sesiModal'));
+document.querySelectorAll('[data-sesi]').forEach(el=>{
+  el.addEventListener('click',e=>{e.stopPropagation();document.getElementById('sesiModeInput').value='Mode '+el.dataset.sesi;openModal('sesiModal');});
+});
+document.getElementById('confirmSesiBtn').addEventListener('click',()=>{
+  const m=document.getElementById('sesiModeInput').value;
+  const d=parseInt(document.getElementById('sesiDurInput').value)||10;
+  closeModal('sesiModal');
+  pubMqtt('numora/config/mode',{mode:m.toLowerCase().replace('mode ',''),durasi:d,ts:Date.now()});
+  toast('▶ '+m+' dikirim! ('+d+' mnt)','success');
+});
+
+// ════════ IOT CONTROLS ════════
+document.getElementById('reconnectBtn').addEventListener('click',()=>{connectMqtt();toast('Menghubungkan ulang…','');});
+document.getElementById('mqttReconnectBtn').addEventListener('click',()=>{connectMqtt();toast('Menghubungkan ulang…','');});
+document.getElementById('pingBtn').addEventListener('click',()=>{pubMqtt('numora/cmd/ping',{ts:Date.now()});toast('Ping dikirim','success');});
+document.getElementById('restartBtn').addEventListener('click',()=>{pubMqtt('numora/cmd/restart',{ts:Date.now()});toast('Restart dikirim ke ESP32','warning');});
+document.getElementById('testAngkaBtn').addEventListener('click',()=>{pubMqtt('numora/cmd/audio',{play:'angka',file:1});toast('▶ Audio: Satu','success');});
+document.getElementById('testWarnaBtn').addEventListener('click',()=>{pubMqtt('numora/cmd/audio',{play:'warna',file:'merah'});toast('▶ Audio: Merah','success');});
+document.getElementById('stopAudioBtn').addEventListener('click',()=>{pubMqtt('numora/cmd/audio',{play:'stop'});toast('⏹ Audio berhenti','');});
+document.getElementById('volSlider').addEventListener('input',function(){setText('volVal',this.value+'%');pubMqtt('numora/cmd/audio',{volume:parseInt(this.value)});});
+document.getElementById('clearMqttLog').addEventListener('click',()=>{const l=document.getElementById('mqttLog');if(l)l.innerHTML='<span class="log-t">// Log dibersihkan</span>';});
+document.getElementById('sensorBadge').addEventListener('click',()=>toast('Sensor TCS34725 aktif · MQTT WebSocket TLS','success'));
+document.querySelectorAll('#ledGrid .led').forEach(led=>{
+  led.addEventListener('click',()=>{
+    led.style.transform='scale(1.3)';led.style.boxShadow='0 0 16px '+led.style.background;
+    setTimeout(()=>{led.style.transform='';led.style.boxShadow='';},400);
+    pubMqtt('numora/cmd/led',{color:led.dataset.color,action:'flash'});
+    toast('LED '+led.dataset.color+' via MQTT ✓','success');
+  });
+});
+document.getElementById('onlineChip').addEventListener('click',()=>{
+  const c=document.getElementById('onlineChip');
+  const on=c.classList.contains('green');
+  c.className='chip '+(on?'red':'green');c.textContent=on?'● Offline':'● Online';
+  toast(on?'Alat terputus':'Alat terhubung!',on?'error':'success');
+});
+
+// ════════ DROPDOWNS ════════
+function toggleDrop(id){const el=document.getElementById(id);const was=el.classList.contains('open');closeAll();if(!was)el.classList.add('open');}
+document.getElementById('dotMode').addEventListener('click',e=>{e.stopPropagation();toggleDrop('dropMode');});
+document.getElementById('dotAct').addEventListener('click',e=>{e.stopPropagation();toggleDrop('dropAct');});
+
+// ════════ EXPORT ════════
+function exportCSV(){
+  let csv='Waktu,Mode,Detail,Hasil,Durasi\n';
+  riwayat.forEach(a=>csv+=`${a.time||''},${a.mode||''},${a.detail||''},${a.hasil||''},${a.durasi||''}\n`);
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);a.download='numora_riwayat.csv';a.click();
+  toast('CSV berhasil diunduh!','success');
+}
+['exportBtn1','exportBtn2','exportBtn3','exportBtnSetting'].forEach(id=>document.getElementById(id)?.addEventListener('click',exportCSV));
+document.getElementById('clearHistBtn').addEventListener('click',()=>{riwayat=[];renderAct([],'semua');renderRwTable([],'semua');toast('Riwayat dihapus','error');closeAll();});
+document.getElementById('deleteAllBtn').addEventListener('click',()=>openModal('deleteModal'));
+document.getElementById('confirmDeleteBtn').addEventListener('click',()=>{riwayat=[];renderAct([],'semua');renderRwTable([],'semua');closeModal('deleteModal');toast('Data dihapus','error');});
+
+// ════════ PROFILE ════════
+function saveProfile(){
+  const name=(document.getElementById('profileNameInput').value.trim()||'Pengguna');
+  setText('sideUserName',name);setText('profileNameShow',name);setText('settingNama',name);
+  document.getElementById('sideAvatar').textContent=name[0].toUpperCase();
+  document.getElementById('profileAvatar').textContent=name[0].toUpperCase();
+  closeModal('profileModal');toast('Profil disimpan!','success');
+}
+document.getElementById('saveProfileBtn').addEventListener('click',saveProfile);
+['editProfileBtn','editProfileBtn2','avatarBtn','userRow'].forEach(id=>document.getElementById(id)?.addEventListener('click',()=>openModal('profileModal')));
+
+// ════════ SETTINGS ════════
+document.querySelectorAll('.toggle[data-setting]').forEach(t=>t.addEventListener('click',()=>{t.classList.toggle('on');toast('Pengaturan disimpan','success');}));
+document.getElementById('diffSelect').addEventListener('change',function(){toast('Kesulitan: '+this.value,'success');});
+document.getElementById('langSelect').addEventListener('change',function(){toast('Bahasa: '+this.value,'success');});
+document.getElementById('sensorSel').addEventListener('change',function(){toast('Sensitivitas: '+this.value,'success');});
+document.getElementById('saveMqttBtn').addEventListener('click',()=>{
+  MCFG.host=document.getElementById('mqttHost').value.trim()||MCFG.host;
+  MCFG.port=parseInt(document.getElementById('mqttPort').value)||MCFG.port;
+  MCFG.username=document.getElementById('mqttUser').value.trim();
+  MCFG.password=document.getElementById('mqttPass').value;
+  toast('Konfigurasi disimpan, menghubungkan ulang…','warning');
+  setTimeout(connectMqtt,500);
+});
+let lang='id';
+document.getElementById('langBtn').addEventListener('click',()=>{lang=lang==='id'?'en':'id';document.getElementById('langBtn').textContent=lang==='id'?'🇮🇩':'🇬🇧';toast(lang==='id'?'Bahasa: Indonesia':'Language: English','');});
+
+// ════════ ACHIEVEMENTS ════════
+document.querySelectorAll('.achv-card:not(.locked)').forEach(c=>c.addEventListener('click',()=>toast('Badge "'+c.querySelector('.achv-name').textContent+'" 🎉','success')));
+document.querySelectorAll('.achv-card.locked').forEach(c=>c.addEventListener('click',()=>toast('Badge belum terbuka 🔒','warning')));
+
+// ════════ DEMO SIMULATION ════════
+const DEMO_COLORS=[
+  {r:245,g:12,b:8,warna:'Merah'},{r:8,g:210,b:20,warna:'Hijau'},
+  {r:10,g:15,b:240,warna:'Biru'},{r:240,g:230,b:10,warna:'Kuning'},
+];
+let dci=0,dT=20,dB=15;
+setInterval(()=>{
+  if(mqttClient&&mqttClient.connected)return;
+  dci=(dci+1)%DEMO_COLORS.length;
+  const c=DEMO_COLORS[dci];
+  ['rVal','gVal','bVal'].forEach((id,i)=>setText(id,[c.r,c.g,c.b][i]));
+  ['liveR','liveG','liveB'].forEach((id,i)=>setText(id,[c.r,c.g,c.b][i]));
+  setText('colorDet',c.warna+' '+colorEmoji(c.warna));setText('liveWarna',c.warna);
+  setText('cpuVal',Math.floor(15+Math.random()*25)+'%');
+  setText('ramVal',Math.floor(190+Math.random()*50)+' KB');
+  const rssi='-'+(45+Math.floor(Math.random()*15))+' dBm';
+  setText('rssiVal',rssi);setText('liveRSSI',rssi);
+  setText('tempVal',(35+Math.floor(Math.random()*5))+'°C');
+  setText('batIot','87%');setText('uptimeVal','2j 14m');
+  if(Math.random()<0.22){
+    dT++;if(Math.random()<0.75)dB++;
+    const pct=Math.round(dB/dT*100);
+    setText('statTotal',dT);setText('statBenar',dB);setText('statSalah',dT-dB);
+    setText('statProg',pct+'%');setText('profTotal',dT);setText('profBenar',dB);
+    setText('profProg',pct+'%');setText('ringBenar',dB+'/'+dT);
+    updateRing(pct);updateProg({benar:dB,total:dT});
+    const isB=Math.random()<0.75;
+    const item={time:timeNow(),mode:'Mode Warna',detail:c.warna,hasil:isB?'benar':'salah',durasi:Math.floor(1+Math.random()*4)+'s'};
+    riwayat.unshift(item);if(riwayat.length>100)riwayat.pop();
+    renderAct(riwayat,'semua');renderRwTable(riwayat,'semua');setText('badgeRw',riwayat.length);
+  }
+},3500);
+
+// ════════ INIT ════════
+buildBarChart('minggu');
+renderAct(DEMO_DATA,'semua');
+renderRwTable(DEMO_DATA,'semua');
+renderNotifs();
+updateRing(75);
+updateProg({benar:15,total:20});
+setTimeout(connectMqtt,1000);
+</script>
+</body>
+</html>
