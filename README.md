@@ -1,4 +1,4 @@
-# 🎯 NUMORA — Number and Color Learning Arena
+# 🎯 NUMORA - Number and Color Learning Arena
 **Dashboard IoT berbasis MQTT | PKKM FTI ITERA 2026**
 
 
@@ -12,6 +12,7 @@ numora_mqtt/
 ```
 
 ---
+Link Drive : https://drive.google.com/drive/folders/1krOFeuknWgtA0MLWKgVR9p1Pro0pg1qn 
 
 ## 🚀 Cara Pakai (5 Langkah)
 
